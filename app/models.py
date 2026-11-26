@@ -5,7 +5,13 @@ from __future__ import annotations
 import ipaddress
 from typing import Annotated, Optional
 
-from pydantic import BaseModel, BeforeValidator, Field, AfterValidator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    AfterValidator,
+    model_validator,
+)
 
 
 def _normalize_asn(value: object) -> int:
@@ -100,6 +106,64 @@ class WithdrawalIn(BaseModel):
         "currently announced origin ASNs for this prefix are withdrawn.",
     )
     collector: Optional[str] = Field(default=None, max_length=128)
+
+
+def _identifier(value: object) -> str:
+    if not isinstance(value, str):
+        raise ValueError("identifier must be a string")
+    text = value.strip()
+    if not text:
+        raise ValueError("identifier must not be empty")
+    return text
+
+
+CollectorId = Annotated[
+    str,
+    BeforeValidator(_identifier),
+    Field(min_length=1, max_length=128, description="采集器标识（必填）"),
+]
+
+PeerId = Annotated[
+    str,
+    BeforeValidator(_identifier),
+    Field(min_length=1, max_length=128, description="邻居（BGP peer）标识（必填）"),
+]
+
+
+class BgpUpdateIn(BaseModel):
+    """一个已解码的 IPv4 BGP UPDATE 报文（不支持 Add-Path）。
+
+    报文内所有网络层可达信息（NLRI）共享同一个起源 ASN；撤回与通告可以
+    同时出现，同一前缀既撤回又通告时按通告处理。整包要么全部生效，要么
+    因校验失败被整体拒收（422），在线表不发生任何变化。
+    """
+
+    collector: CollectorId = Field(
+        ..., examples=["collector-a"], description="采集器标识"
+    )
+    peer: PeerId = Field(..., examples=["198.51.100.1"], description="邻居标识")
+    origin_asn: Asn = Field(
+        ...,
+        examples=[65001],
+        description="本包通告前缀共用的起源 ASN（撤回列表不携带 ASN，"
+        "撤回按该采集器/邻居已记录的最新起源处理）",
+    )
+    withdrawn_prefixes: list[Ipv4Prefix] = Field(
+        default_factory=list,
+        description="本包撤回的 IPv4 前缀（严格规范前缀）",
+    )
+    announced_prefixes: list[Ipv4Prefix] = Field(
+        default_factory=list,
+        description="本包通告的 IPv4 前缀（严格规范前缀）",
+    )
+
+    @model_validator(mode="after")
+    def _reject_empty_packet(self) -> "BgpUpdateIn":
+        if not self.withdrawn_prefixes and not self.announced_prefixes:
+            raise ValueError(
+                "update packet must carry at least one withdrawn or announced prefix"
+            )
+        return self
 
 
 class EnableIn(BaseModel):

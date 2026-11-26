@@ -1,33 +1,50 @@
 ============================= test session starts ==============================
-platform linux -- Python 3.11.2, pytest-9.2.0, pluggy-1.7.0 -- /workspace/.venv/bin/python
+platform linux -- Python 3.11.2, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
 cachedir: .pytest_cache
 rootdir: /workspace
 plugins: anyio-4.16.0
-collecting ... collected 18 items
+collecting ... collected 35 items
 
-tests/test_service.py::test_health_and_seed_loaded PASSED                [  5%]
-tests/test_service.py::test_route_classification[192.0.2.0/24-65001-valid-None] PASSED [ 11%]
-tests/test_service.py::test_route_classification[192.0.2.128/25-65001-valid-None] PASSED [ 16%]
-tests/test_service.py::test_route_classification[192.0.2.192/26-65001-invalid-max_length_exceeded] PASSED [ 22%]
-tests/test_service.py::test_route_classification[192.0.2.0/24-65099-invalid-origin_as_unauthorized] PASSED [ 27%]
-tests/test_service.py::test_route_classification[198.18.0.0/16-65010-not_found-None] PASSED [ 33%]
-tests/test_service.py::test_asn_string_form_accepted PASSED              [ 38%]
-tests/test_service.py::test_routes_distinguished_by_prefix_and_asn PASSED [ 44%]
-tests/test_service.py::test_withdraw_without_asn_removes_all_origins_of_prefix PASSED [ 50%]
-tests/test_service.py::test_invalid_prefixes_rejected PASSED             [ 55%]
-tests/test_service.py::test_trial_reports_new_invalid_routes PASSED      [ 61%]
-tests/test_service.py::test_new_announcement_after_clean_trial_blocks_enable PASSED [ 66%]
-tests/test_service.py::test_changed_candidate_authorization_requires_retrial PASSED [ 72%]
-tests/test_service.py::test_active_table_changed_since_trial_requires_retrial PASSED [ 77%]
-tests/test_service.py::test_trial_blocker_can_disappear_after_withdrawal_without_retrial PASSED [ 83%]
-tests/test_service.py::test_enable_unknown_candidate_404 PASSED          [ 88%]
-tests/test_service.py::test_post_duplicate_candidate_id_conflicts PASSED [ 94%]
-tests/test_service.py::test_enable_without_trial_for_freshly_posted_candidate_uses_latest PASSED [100%]
+tests/test_service.py::test_health_and_seed_loaded PASSED                [  2%]
+tests/test_service.py::test_route_classification[192.0.2.0/24-65001-valid-None] PASSED [  5%]
+tests/test_service.py::test_route_classification[192.0.2.128/25-65001-valid-None] PASSED [  8%]
+tests/test_service.py::test_route_classification[192.0.2.192/26-65001-invalid-max_length_exceeded] PASSED [ 11%]
+tests/test_service.py::test_route_classification[192.0.2.0/24-65099-invalid-origin_as_unauthorized] PASSED [ 14%]
+tests/test_service.py::test_route_classification[198.18.0.0/16-65010-not_found-None] PASSED [ 17%]
+tests/test_service.py::test_asn_string_form_accepted PASSED              [ 20%]
+tests/test_service.py::test_routes_distinguished_by_prefix_and_asn PASSED [ 22%]
+tests/test_service.py::test_withdraw_without_asn_removes_all_origins_of_prefix PASSED [ 25%]
+tests/test_service.py::test_invalid_prefixes_rejected PASSED             [ 28%]
+tests/test_service.py::test_trial_reports_new_invalid_routes PASSED      [ 31%]
+tests/test_service.py::test_new_announcement_after_clean_trial_blocks_enable PASSED [ 34%]
+tests/test_service.py::test_changed_candidate_authorization_requires_retrial PASSED [ 37%]
+tests/test_service.py::test_active_table_changed_since_trial_requires_retrial PASSED [ 40%]
+tests/test_service.py::test_trial_blocker_can_disappear_after_withdrawal_without_retrial PASSED [ 42%]
+tests/test_service.py::test_enable_unknown_candidate_404 PASSED          [ 45%]
+tests/test_service.py::test_post_duplicate_candidate_id_conflicts PASSED [ 48%]
+tests/test_service.py::test_enable_without_trial_for_freshly_posted_candidate_uses_latest PASSED [ 51%]
+tests/test_service.py::test_update_announcement_creates_route_with_peer_source PASSED [ 54%]
+tests/test_service.py::test_same_peer_same_prefix_keeps_only_latest_origin PASSED [ 57%]
+tests/test_service.py::test_withdraw_and_announce_same_prefix_in_one_packet_announce_wins PASSED [ 60%]
+tests/test_service.py::test_route_removed_only_after_last_source_withdraws PASSED [ 62%]
+tests/test_service.py::test_withdrawal_is_scoped_to_the_sending_peer_only PASSED [ 65%]
+tests/test_service.py::test_unknown_withdrawal_is_idempotent_and_changes_nothing PASSED [ 68%]
+tests/test_service.py::test_reorigination_when_other_sources_keep_both_routes PASSED [ 71%]
+tests/test_service.py::test_legacy_announcement_is_its_own_source_alongside_peer PASSED [ 74%]
+tests/test_service.py::test_legacy_withdrawal_does_not_touch_peer_sources PASSED [ 77%]
+tests/test_service.py::test_packet_only_touches_its_own_prefixes PASSED  [ 80%]
+tests/test_service.py::test_malformed_packet_rejected_whole_and_table_unchanged PASSED [ 82%]
+tests/test_service.py::test_packet_routes_feed_trial_and_enable_recheck PASSED [ 85%]
+tests/test_service.py::test_packet_response_only_contains_touched_prefix_routes PASSED [ 88%]
+tests/test_service.py::test_health_reports_source_and_peer_counters PASSED [ 91%]
+tests/test_service.py::test_two_neighbors_only_one_reoriginates_demo_scenario PASSED [ 94%]
+tests/test_service.py::test_multi_prefix_packet_applies_everything_or_nothing PASSED [ 97%]
+tests/test_service.py::test_concurrent_packets_never_observe_half_applied_state PASSED [100%]
 
 =============================== warnings summary ===============================
-.venv/lib/python3.11/site-packages/fastapi/testclient.py:1
-  /workspace/.venv/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+.venv/lib/site-packages/fastapi/testclient.py:1
+  /workspace/.venv/lib/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================== 18 passed, 1 warning in 0.97s =========================
+======================== 35 passed, 1 warning in 1.34s =========================

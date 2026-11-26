@@ -1,0 +1,1233 @@
+
+======================================================================
+ 0. 健康检查（初始无路由）
+======================================================================
+
+----------------------------------------------------------------------
+>>> GET /healthz
+<<< HTTP 200
+  {
+    "status": "ok",
+    "time": "2026-11-26T20:03:17.876876+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "announced_routes": 0,
+    "announced_sources": 0,
+    "tracked_peers": 0,
+    "invalid_routes_under_active_table": 0,
+    "candidates": 0
+  }
+
+======================================================================
+ 1. 两个邻居分别通告 192.0.2.0/24，起源都是 AS65001（来源聚合为一条路由）
+======================================================================
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "collector": "collector-a",
+        "peer": "198.51.100.1",
+        "origin_asn": 65001,
+        "announced_prefixes": [
+          "192.0.2.0/24"
+        ]
+      }
+<<< HTTP 200
+  {
+    "accepted": true,
+    "received_at": "2026-11-26T20:03:17.999441+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "collector": "collector-a",
+    "peer": "198.51.100.1",
+    "source_kind": "peer",
+    "source_id": "peer:collector-a/198.51.100.1",
+    "origin_asn": 65001,
+    "withdrawn_prefixes": [],
+    "announced_prefixes": [
+      "192.0.2.0/24"
+    ],
+    "prefixes_touched": [
+      "192.0.2.0/24"
+    ],
+    "summary": {
+      "withdrawn": 0,
+      "announced": 1,
+      "re_originated": 0,
+      "routes_for_touched_prefixes": 1
+    },
+    "actions": [
+      {
+        "action": "announced",
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65001,
+        "peer_previous_origin_asn": null,
+        "effect": "route_added",
+        "route_source_count": 1
+      }
+    ],
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65001,
+        "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "last_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "last_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "collector": "collector-a",
+        "peer": "198.51.100.2",
+        "origin_asn": 65001,
+        "announced_prefixes": [
+          "192.0.2.0/24"
+        ]
+      }
+<<< HTTP 200
+  {
+    "accepted": true,
+    "received_at": "2026-11-26T20:03:18.090824+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "collector": "collector-a",
+    "peer": "198.51.100.2",
+    "source_kind": "peer",
+    "source_id": "peer:collector-a/198.51.100.2",
+    "origin_asn": 65001,
+    "withdrawn_prefixes": [],
+    "announced_prefixes": [
+      "192.0.2.0/24"
+    ],
+    "prefixes_touched": [
+      "192.0.2.0/24"
+    ],
+    "summary": {
+      "withdrawn": 0,
+      "announced": 1,
+      "re_originated": 0,
+      "routes_for_touched_prefixes": 1
+    },
+    "actions": [
+      {
+        "action": "announced",
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65001,
+        "peer_previous_origin_asn": null,
+        "effect": "source_added",
+        "route_source_count": 2
+      }
+    ],
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65001,
+        "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.090824+00:00",
+        "announcement_count": 2,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.2",
+        "source_count": 2,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "last_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "announcement_count": 1
+          },
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.2",
+            "collector": "collector-a",
+            "peer": "198.51.100.2",
+            "first_seen_at": "2026-11-26T20:03:18.090824+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.090824+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+======================================================================
+ 2. 值班员查表：一条 (前缀,起源) 路由，sources 列出两个邻居来源
+======================================================================
+
+----------------------------------------------------------------------
+>>> GET /api/routes
+<<< HTTP 200
+  {
+    "count": 1,
+    "state_filter": null,
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65001,
+        "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.090824+00:00",
+        "announcement_count": 2,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.2",
+        "source_count": 2,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "last_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "announcement_count": 1
+          },
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.2",
+            "collector": "collector-a",
+            "peer": "198.51.100.2",
+            "first_seen_at": "2026-11-26T20:03:18.090824+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.090824+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+======================================================================
+ 3. 只有邻居 .1 改报起源为 AS65099（邻居 .2 仍通告 AS65001）
+======================================================================
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "collector": "collector-a",
+        "peer": "198.51.100.1",
+        "origin_asn": 65099,
+        "announced_prefixes": [
+          "192.0.2.0/24"
+        ]
+      }
+<<< HTTP 200
+  {
+    "accepted": true,
+    "received_at": "2026-11-26T20:03:18.287307+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "collector": "collector-a",
+    "peer": "198.51.100.1",
+    "source_kind": "peer",
+    "source_id": "peer:collector-a/198.51.100.1",
+    "origin_asn": 65099,
+    "withdrawn_prefixes": [],
+    "announced_prefixes": [
+      "192.0.2.0/24"
+    ],
+    "prefixes_touched": [
+      "192.0.2.0/24"
+    ],
+    "summary": {
+      "withdrawn": 0,
+      "announced": 1,
+      "re_originated": 1,
+      "routes_for_touched_prefixes": 2
+    },
+    "actions": [
+      {
+        "action": "re-originated",
+        "prefix": "192.0.2.0/24",
+        "peer_previous_origin_asn": 65001,
+        "origin_asn": 65099,
+        "old_route_effect": "source_removed",
+        "effect": "route_added",
+        "route_source_count": 1
+      }
+    ],
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65001,
+        "first_seen_at": "2026-11-26T20:03:18.090824+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.090824+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.2",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.2",
+            "collector": "collector-a",
+            "peer": "198.51.100.2",
+            "first_seen_at": "2026-11-26T20:03:18.090824+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.090824+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      },
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "invalid",
+          "reason": "origin_as_unauthorized",
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": false,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+======================================================================
+ 4. 再次查表：65001 路由仍在（来源剩 .2），65099 路由出现（来源 .1）
+======================================================================
+
+----------------------------------------------------------------------
+>>> GET /api/routes
+<<< HTTP 200
+  {
+    "count": 2,
+    "state_filter": null,
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65001,
+        "first_seen_at": "2026-11-26T20:03:18.090824+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.090824+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.2",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.2",
+            "collector": "collector-a",
+            "peer": "198.51.100.2",
+            "first_seen_at": "2026-11-26T20:03:18.090824+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.090824+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      },
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "invalid",
+          "reason": "origin_as_unauthorized",
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": false,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+======================================================================
+ 5. 同一包内对 203.0.113.0/24 又撤回又通告 -> 按通告处理，只产生通告动作
+======================================================================
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "collector": "collector-a",
+        "peer": "198.51.100.1",
+        "origin_asn": 65003,
+        "withdrawn_prefixes": [
+          "203.0.113.0/24"
+        ],
+        "announced_prefixes": [
+          "203.0.113.0/24"
+        ]
+      }
+<<< HTTP 200
+  {
+    "accepted": true,
+    "received_at": "2026-11-26T20:03:18.430439+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "collector": "collector-a",
+    "peer": "198.51.100.1",
+    "source_kind": "peer",
+    "source_id": "peer:collector-a/198.51.100.1",
+    "origin_asn": 65003,
+    "withdrawn_prefixes": [],
+    "announced_prefixes": [
+      "203.0.113.0/24"
+    ],
+    "prefixes_touched": [
+      "203.0.113.0/24"
+    ],
+    "summary": {
+      "withdrawn": 0,
+      "announced": 1,
+      "re_originated": 0,
+      "routes_for_touched_prefixes": 1
+    },
+    "actions": [
+      {
+        "action": "announced",
+        "prefix": "203.0.113.0/24",
+        "origin_asn": 65003,
+        "peer_previous_origin_asn": null,
+        "effect": "route_added",
+        "route_source_count": 1
+      }
+    ],
+    "routes": [
+      {
+        "prefix": "203.0.113.0/24",
+        "origin_asn": 65003,
+        "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "203.0.113.0/24",
+              "max_length": 24,
+              "origin_asn": 65003,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+======================================================================
+ 6. 邻居 .2 撤回 192.0.2.0/24：65001 路由失去最后来源后被移除
+======================================================================
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "collector": "collector-a",
+        "peer": "198.51.100.2",
+        "origin_asn": 65001,
+        "withdrawn_prefixes": [
+          "192.0.2.0/24"
+        ]
+      }
+<<< HTTP 200
+  {
+    "accepted": true,
+    "received_at": "2026-11-26T20:03:18.528250+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "collector": "collector-a",
+    "peer": "198.51.100.2",
+    "source_kind": "peer",
+    "source_id": "peer:collector-a/198.51.100.2",
+    "origin_asn": 65001,
+    "withdrawn_prefixes": [
+      "192.0.2.0/24"
+    ],
+    "announced_prefixes": [],
+    "prefixes_touched": [
+      "192.0.2.0/24"
+    ],
+    "summary": {
+      "withdrawn": 1,
+      "announced": 0,
+      "re_originated": 0,
+      "routes_for_touched_prefixes": 1
+    },
+    "actions": [
+      {
+        "action": "withdrawn",
+        "prefix": "192.0.2.0/24",
+        "peer_previous_origin_asn": 65001,
+        "effect": "route_removed",
+        "remaining_source_count": 0
+      }
+    ],
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "invalid",
+          "reason": "origin_as_unauthorized",
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": false,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+----------------------------------------------------------------------
+>>> GET /api/routes
+<<< HTTP 200
+  {
+    "count": 2,
+    "state_filter": null,
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "invalid",
+          "reason": "origin_as_unauthorized",
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": false,
+              "length_ok": true
+            }
+          ]
+        }
+      },
+      {
+        "prefix": "203.0.113.0/24",
+        "origin_asn": 65003,
+        "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "203.0.113.0/24",
+              "max_length": 24,
+              "origin_asn": 65003,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+======================================================================
+ 7. 旧单条接口仍可用：一次通告单独算一个 legacy 来源
+======================================================================
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/announcements
+    request body:
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "collector": "legacy-feed",
+        "peer": "old-peer"
+      }
+<<< HTTP 200
+  {
+    "accepted": true,
+    "received_at": "2026-11-26T20:03:18.712918+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "source_kind": "legacy",
+    "source_id": "legacy:8bb733f637ab4ef69a56d75d7673aef8",
+    "route": {
+      "prefix": "192.0.2.0/24",
+      "origin_asn": 65099,
+      "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+      "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+      "announcement_count": 2,
+      "last_collector": "legacy-feed",
+      "last_peer": "old-peer",
+      "source_count": 2,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:8bb733f637ab4ef69a56d75d7673aef8",
+          "collector": "legacy-feed",
+          "peer": "old-peer",
+          "first_seen_at": "2026-11-26T20:03:18.712918+00:00",
+          "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+          "announcement_count": 1
+        },
+        {
+          "source_kind": "peer",
+          "source_id": "peer:collector-a/198.51.100.1",
+          "collector": "collector-a",
+          "peer": "198.51.100.1",
+          "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+          "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+          "announcement_count": 1
+        }
+      ]
+    },
+    "validation": {
+      "state": "invalid",
+      "reason": "origin_as_unauthorized",
+      "covering": [
+        {
+          "prefix": "192.0.2.0/24",
+          "max_length": 25,
+          "origin_asn": 65001,
+          "asn_match": false,
+          "length_ok": true
+        }
+      ]
+    }
+  }
+
+----------------------------------------------------------------------
+>>> GET /api/routes
+<<< HTTP 200
+  {
+    "count": 2,
+    "state_filter": null,
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+        "announcement_count": 2,
+        "last_collector": "legacy-feed",
+        "last_peer": "old-peer",
+        "source_count": 2,
+        "sources": [
+          {
+            "source_kind": "legacy",
+            "source_id": "legacy:8bb733f637ab4ef69a56d75d7673aef8",
+            "collector": "legacy-feed",
+            "peer": "old-peer",
+            "first_seen_at": "2026-11-26T20:03:18.712918+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+            "announcement_count": 1
+          },
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:17.999441+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.287307+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "invalid",
+          "reason": "origin_as_unauthorized",
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": false,
+              "length_ok": true
+            }
+          ]
+        }
+      },
+      {
+        "prefix": "203.0.113.0/24",
+        "origin_asn": 65003,
+        "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "203.0.113.0/24",
+              "max_length": 24,
+              "origin_asn": 65003,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+======================================================================
+ 8. 整包接口的撤回不影响 legacy 来源；旧撤回接口也不碰 peer 来源
+======================================================================
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "collector": "collector-a",
+        "peer": "198.51.100.1",
+        "origin_asn": 65099,
+        "withdrawn_prefixes": [
+          "192.0.2.0/24"
+        ]
+      }
+<<< HTTP 200
+  {
+    "accepted": true,
+    "received_at": "2026-11-26T20:03:18.872753+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "collector": "collector-a",
+    "peer": "198.51.100.1",
+    "source_kind": "peer",
+    "source_id": "peer:collector-a/198.51.100.1",
+    "origin_asn": 65099,
+    "withdrawn_prefixes": [
+      "192.0.2.0/24"
+    ],
+    "announced_prefixes": [],
+    "prefixes_touched": [
+      "192.0.2.0/24"
+    ],
+    "summary": {
+      "withdrawn": 1,
+      "announced": 0,
+      "re_originated": 0,
+      "routes_for_touched_prefixes": 1
+    },
+    "actions": [
+      {
+        "action": "withdrawn",
+        "prefix": "192.0.2.0/24",
+        "peer_previous_origin_asn": 65099,
+        "effect": "source_removed",
+        "remaining_source_count": 1
+      }
+    ],
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "first_seen_at": "2026-11-26T20:03:18.712918+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+        "announcement_count": 1,
+        "last_collector": "legacy-feed",
+        "last_peer": "old-peer",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "legacy",
+            "source_id": "legacy:8bb733f637ab4ef69a56d75d7673aef8",
+            "collector": "legacy-feed",
+            "peer": "old-peer",
+            "first_seen_at": "2026-11-26T20:03:18.712918+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "invalid",
+          "reason": "origin_as_unauthorized",
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": false,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+----------------------------------------------------------------------
+>>> GET /api/routes
+<<< HTTP 200
+  {
+    "count": 2,
+    "state_filter": null,
+    "routes": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "first_seen_at": "2026-11-26T20:03:18.712918+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+        "announcement_count": 1,
+        "last_collector": "legacy-feed",
+        "last_peer": "old-peer",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "legacy",
+            "source_id": "legacy:8bb733f637ab4ef69a56d75d7673aef8",
+            "collector": "legacy-feed",
+            "peer": "old-peer",
+            "first_seen_at": "2026-11-26T20:03:18.712918+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "invalid",
+          "reason": "origin_as_unauthorized",
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": false,
+              "length_ok": true
+            }
+          ]
+        }
+      },
+      {
+        "prefix": "203.0.113.0/24",
+        "origin_asn": 65003,
+        "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "203.0.113.0/24",
+              "max_length": 24,
+              "origin_asn": 65003,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/withdrawals
+    request body:
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099
+      }
+<<< HTTP 200
+  {
+    "prefix": "192.0.2.0/24",
+    "origin_asn": 65099,
+    "removed_count": 1,
+    "removed": [
+      {
+        "prefix": "192.0.2.0/24",
+        "origin_asn": 65099,
+        "source_kind": "legacy",
+        "source_id": "legacy:8bb733f637ab4ef69a56d75d7673aef8",
+        "last_validation_under_active_table": {
+          "state": "invalid",
+          "reason": "origin_as_unauthorized",
+          "covering": [
+            {
+              "prefix": "192.0.2.0/24",
+              "max_length": 25,
+              "origin_asn": 65001,
+              "asn_match": false,
+              "length_ok": true
+            }
+          ]
+        },
+        "source": {
+          "source_kind": "legacy",
+          "source_id": "legacy:8bb733f637ab4ef69a56d75d7673aef8",
+          "collector": "legacy-feed",
+          "peer": "old-peer",
+          "first_seen_at": "2026-11-26T20:03:18.712918+00:00",
+          "last_seen_at": "2026-11-26T20:03:18.712918+00:00",
+          "announcement_count": 1
+        }
+      }
+    ],
+    "active_version": "2026-11-26-active-1",
+    "processed_at": "2026-11-26T20:03:19.055019+00:00"
+  }
+
+----------------------------------------------------------------------
+>>> GET /api/routes
+<<< HTTP 200
+  {
+    "count": 1,
+    "state_filter": null,
+    "routes": [
+      {
+        "prefix": "203.0.113.0/24",
+        "origin_asn": 65003,
+        "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+        "announcement_count": 1,
+        "last_collector": "collector-a",
+        "last_peer": "198.51.100.1",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "peer",
+            "source_id": "peer:collector-a/198.51.100.1",
+            "collector": "collector-a",
+            "peer": "198.51.100.1",
+            "first_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "last_seen_at": "2026-11-26T20:03:18.430439+00:00",
+            "announcement_count": 1
+          }
+        ],
+        "validation": {
+          "state": "valid",
+          "reason": null,
+          "covering": [
+            {
+              "prefix": "203.0.113.0/24",
+              "max_length": 24,
+              "origin_asn": 65003,
+              "asn_match": true,
+              "length_ok": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+
+======================================================================
+ 9. 整包错误拒收（在线表不变）：IPv6、空包、缺 collector
+======================================================================
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "collector": "collector-a",
+        "peer": "198.51.100.1",
+        "origin_asn": 65001,
+        "announced_prefixes": [
+          "2001:db8::/32"
+        ]
+      }
+<<< HTTP 422
+  {
+    "detail": [
+      {
+        "type": "value_error",
+        "loc": [
+          "body",
+          "announced_prefixes",
+          0
+        ],
+        "msg": "Value error, only IPv4 prefixes are supported",
+        "input": "2001:db8::/32",
+        "ctx": {
+          "error": {}
+        }
+      }
+    ]
+  }
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "collector": "collector-a",
+        "peer": "198.51.100.1",
+        "origin_asn": 65001
+      }
+<<< HTTP 422
+  {
+    "detail": [
+      {
+        "type": "value_error",
+        "loc": [
+          "body"
+        ],
+        "msg": "Value error, update packet must carry at least one withdrawn or announced prefix",
+        "input": {
+          "collector": "collector-a",
+          "peer": "198.51.100.1",
+          "origin_asn": 65001
+        },
+        "ctx": {
+          "error": {}
+        }
+      }
+    ]
+  }
+
+----------------------------------------------------------------------
+>>> POST /api/bgp/updates
+    request body:
+      {
+        "peer": "198.51.100.1",
+        "origin_asn": 65001,
+        "announced_prefixes": [
+          "192.0.2.0/24"
+        ]
+      }
+<<< HTTP 422
+  {
+    "detail": [
+      {
+        "type": "missing",
+        "loc": [
+          "body",
+          "collector"
+        ],
+        "msg": "Field required",
+        "input": {
+          "peer": "198.51.100.1",
+          "origin_asn": 65001,
+          "announced_prefixes": [
+            "192.0.2.0/24"
+          ]
+        }
+      }
+    ]
+  }
+
+----------------------------------------------------------------------
+>>> GET /healthz
+<<< HTTP 200
+  {
+    "status": "ok",
+    "time": "2026-11-26T20:03:19.519561+00:00",
+    "active_version": "2026-11-26-active-1",
+    "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "announced_routes": 1,
+    "announced_sources": 1,
+    "tracked_peers": 2,
+    "invalid_routes_under_active_table": 0,
+    "candidates": 0
+  }
+
+======================================================================
+ UPDATE 接口演示完成。Swagger UI: http://127.0.0.1:8000/docs
+======================================================================

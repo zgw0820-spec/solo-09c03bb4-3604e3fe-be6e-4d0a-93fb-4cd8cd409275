@@ -4,6 +4,30 @@ The service is explicitly single-instance. A re-entrant lock serializes all
 state transitions; because table switching is an atomic reference swap under
 that lock, an announcement is always judged by exactly one effective table,
 and the enable-time recheck sees a consistent route set.
+
+Route provenance model
+----------------------
+A *route* is still uniquely identified by ``(prefix, origin_asn)`` and stays
+present as long as at least one *source* keeps announcing it. Two kinds of
+sources exist:
+
+* ``peer``   — one decoded BGP UPDATE packet from ``(collector, peer)``.
+               A peer keeps at most one origin per prefix (Add-Path is not
+               supported); a later UPDATE for the same prefix replaces the
+               previously recorded origin, even inside one packet (a prefix
+               that is both withdrawn and announced in the same packet is
+               treated as announced).
+* ``legacy`` — one call to the legacy single-entry
+               ``POST /api/bgp/announcements`` endpoint. Each call is its own
+               source; the legacy withdrawal endpoint only removes legacy
+               sources. The legacy and packet paths never touch each other's
+               sources.
+
+A route is removed only when its *last* source withdraws or re-originates to
+another ASN. UPDATE packets are applied atomically under the lock and only
+the prefixes named in the packet are touched, so reads (route listing,
+trials, enable rechecks) always observe a consistent before-packet or
+after-packet state.
 """
 
 from __future__ import annotations
@@ -30,6 +54,9 @@ DEFAULT_SEED_PATH = Path(
     os.getenv("RPKI_SEED_PATH", str(PROJECT_ROOT / "data" / "active_table.json"))
 )
 
+LEGACY_SOURCE_KIND = "legacy"
+PEER_SOURCE_KIND = "peer"
+
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -46,20 +73,81 @@ class StoreConflict(Exception):
 
 
 @dataclass
-class RouteState:
-    prefix: str
-    origin_asn: int
+class SourceEntry:
+    """One provenance entry: who currently announces (prefix, origin_asn)."""
+
+    source_kind: str
+    source_id: str
+    collector: Optional[str]
+    peer: Optional[str]
     first_seen_at: str
     last_seen_at: str
     announcement_count: int = 1
-    last_collector: Optional[str] = None
-    last_peer: Optional[str] = None
+
+    def as_dict(self) -> dict:
+        return {
+            "source_kind": self.source_kind,
+            "source_id": self.source_id,
+            "collector": self.collector,
+            "peer": self.peer,
+            "first_seen_at": self.first_seen_at,
+            "last_seen_at": self.last_seen_at,
+            "announcement_count": self.announcement_count,
+        }
+
+
+@dataclass
+class PeerPrefixEntry:
+    """The single origin a given (collector, peer) currently has for a prefix."""
+
+    origin_asn: int
+    first_seen_at: str
+    last_seen_at: str
+
+
+@dataclass
+class RouteState:
+    """An announced route ``(prefix, origin_asn)`` with every live source."""
+
+    prefix: str
+    origin_asn: int
+    sources: dict[str, SourceEntry] = field(default_factory=dict)
 
     @property
     def key(self) -> tuple[str, int]:
         return (self.prefix, self.origin_asn)
 
+    @property
+    def first_seen_at(self) -> str:
+        return min(s.first_seen_at for s in self.sources.values())
+
+    @property
+    def last_seen_at(self) -> str:
+        return max(s.last_seen_at for s in self.sources.values())
+
+    @property
+    def announcement_count(self) -> int:
+        return sum(s.announcement_count for s in self.sources.values())
+
+    @property
+    def last_collector(self) -> Optional[str]:
+        newest = max(
+            self.sources.values(), key=lambda s: (s.last_seen_at, s.source_id)
+        )
+        return newest.collector
+
+    @property
+    def last_peer(self) -> Optional[str]:
+        newest = max(
+            self.sources.values(), key=lambda s: (s.last_seen_at, s.source_id)
+        )
+        return newest.peer
+
     def as_dict(self) -> dict:
+        source_list = [
+            self.sources[sid].as_dict()
+            for sid in sorted(self.sources)
+        ]
         return {
             "prefix": self.prefix,
             "origin_asn": self.origin_asn,
@@ -68,6 +156,8 @@ class RouteState:
             "announcement_count": self.announcement_count,
             "last_collector": self.last_collector,
             "last_peer": self.last_peer,
+            "source_count": len(source_list),
+            "sources": source_list,
         }
 
 
@@ -102,7 +192,12 @@ class Store:
     def __init__(self, seed_table: dict) -> None:
         self.lock = threading.RLock()
         self._load_seed_into_state(seed_table)
+        # Live routes keyed by (prefix, origin_asn); sources live inside.
         self.routes: dict[tuple[str, int], RouteState] = {}
+        # Per-peer RIB: (collector, peer) -> prefix -> current origin entry.
+        self.peer_ribs: dict[tuple[str, str], dict[str, PeerPrefixEntry]] = {}
+        # Legacy single-entry sources: source_id -> (prefix, origin_asn).
+        self.legacy_sources: dict[str, tuple[str, int]] = {}
         self.candidates: dict[str, Candidate] = {}
 
     def _load_seed_into_state(self, seed_table: dict) -> None:
@@ -127,7 +222,54 @@ class Store:
         with self.lock:
             self._load_seed_into_state(seed_table)
             self.routes.clear()
+            self.peer_ribs.clear()
+            self.legacy_sources.clear()
             self.candidates.clear()
+
+    # -------------------------------------------------------- source helpers
+
+    @staticmethod
+    def peer_source_id(collector: str, peer: str) -> str:
+        return f"peer:{collector}/{peer}"
+
+    @staticmethod
+    def _add_source(route: RouteState, source: SourceEntry) -> None:
+        existing = route.sources.get(source.source_id)
+        if existing is None:
+            route.sources[source.source_id] = source
+        else:
+            existing.last_seen_at = source.last_seen_at
+            existing.announcement_count += source.announcement_count
+            if source.collector is not None:
+                existing.collector = source.collector
+            if source.peer is not None:
+                existing.peer = source.peer
+
+    def _attach_source(
+        self,
+        prefix: str,
+        origin_asn: int,
+        source: SourceEntry,
+    ) -> RouteState:
+        key = (prefix, int(origin_asn))
+        route = self.routes.get(key)
+        if route is None:
+            route = RouteState(prefix=prefix, origin_asn=int(origin_asn))
+            self.routes[key] = route
+        self._add_source(route, source)
+        return route
+
+    def _detach_source(self, prefix: str, origin_asn: int, source_id: str) -> Optional[RouteState]:
+        key = (prefix, int(origin_asn))
+        route = self.routes.get(key)
+        if route is None:
+            return None
+        route.sources.pop(source_id, None)
+        if not route.sources:
+            # Last source gone (withdrew or re-originated elsewhere): drop it.
+            self.routes.pop(key, None)
+            return None
+        return route
 
     # ------------------------------------------------------------------ views
 
@@ -158,6 +300,8 @@ class Store:
                 "active_version": self.active_version,
                 "active_fingerprint": self.active_fingerprint,
                 "announced_routes": len(self.routes),
+                "announced_sources": sum(len(r.sources) for r in self.routes.values()),
+                "tracked_peers": len(self.peer_ribs),
                 "invalid_routes_under_active_table": invalid,
                 "candidates": len(self.candidates),
             }
@@ -174,7 +318,7 @@ class Store:
                 items.append({**route.as_dict(), "validation": verdict})
             return items
 
-    # ------------------------------------------------------------- BGP ingress
+    # ------------------------------------------------- legacy single entries
 
     def announce(
         self,
@@ -183,27 +327,20 @@ class Store:
         collector: Optional[str] = None,
         peer: Optional[str] = None,
     ) -> dict:
+        """Legacy single-prefix announcement. Each call is one own source."""
         with self.lock:
-            key = (prefix, int(origin_asn))
             now = utc_now_iso()
-            route = self.routes.get(key)
-            if route is None:
-                route = RouteState(
-                    prefix=prefix,
-                    origin_asn=int(origin_asn),
-                    first_seen_at=now,
-                    last_seen_at=now,
-                    last_collector=collector,
-                    last_peer=peer,
-                )
-                self.routes[key] = route
-            else:
-                route.last_seen_at = now
-                route.announcement_count += 1
-                if collector is not None:
-                    route.last_collector = collector
-                if peer is not None:
-                    route.last_peer = peer
+            source_id = f"legacy:{uuid.uuid4().hex}"
+            source = SourceEntry(
+                source_kind=LEGACY_SOURCE_KIND,
+                source_id=source_id,
+                collector=collector,
+                peer=peer,
+                first_seen_at=now,
+                last_seen_at=now,
+            )
+            self.legacy_sources[source_id] = (prefix, int(origin_asn))
+            route = self._attach_source(prefix, origin_asn, source)
 
             # Judged by the table effective at receipt time, inside the lock.
             verdict = evaluate_route(prefix, origin_asn, self.active_records)
@@ -212,6 +349,8 @@ class Store:
                 "received_at": now,
                 "active_version": self.active_version,
                 "active_fingerprint": self.active_fingerprint,
+                "source_kind": LEGACY_SOURCE_KIND,
+                "source_id": source_id,
                 "route": route.as_dict(),
                 "validation": verdict,
             }
@@ -222,27 +361,42 @@ class Store:
         origin_asn: Optional[int] = None,
         collector: Optional[str] = None,
     ) -> dict:
+        """Legacy withdrawal: removes legacy sources only, never peer sources."""
         with self.lock:
             if origin_asn is not None:
-                keys = [(prefix, int(origin_asn))]
+                target_keys = {(prefix, int(origin_asn))}
             else:
-                keys = [key for key in self.routes if key[0] == prefix]
+                target_keys = {key for key in self.routes if key[0] == prefix}
 
             removed: list[dict] = []
-            for key in keys:
-                route = self.routes.pop(key, None)
-                if route is None:
+            for source_id, source_key in list(self.legacy_sources.items()):
+                if source_key not in target_keys:
                     continue
-                last_verdict = evaluate_route(
-                    route.prefix, route.origin_asn, self.active_records
+                src_prefix, src_asn = source_key
+                source_route = self.routes.get(source_key)
+                source_entry = (
+                    source_route.sources.get(source_id) if source_route else None
                 )
-                item = route.as_dict()
-                item["last_validation_under_active_table"] = last_verdict
+                self.legacy_sources.pop(source_id, None)
+                self._detach_source(src_prefix, src_asn, source_id)
+
+                last_verdict = evaluate_route(
+                    src_prefix, src_asn, self.active_records
+                )
+                item = {
+                    "prefix": src_prefix,
+                    "origin_asn": src_asn,
+                    "source_kind": LEGACY_SOURCE_KIND,
+                    "source_id": source_id,
+                    "last_validation_under_active_table": last_verdict,
+                }
+                if source_entry is not None:
+                    item["source"] = source_entry.as_dict()
                 if collector is not None:
                     item["withdrawn_by_collector"] = collector
                 removed.append(item)
 
-            removed.sort(key=lambda r: (r["prefix"], r["origin_asn"]))
+            removed.sort(key=lambda r: (r["prefix"], r["origin_asn"], r["source_id"]))
             return {
                 "prefix": prefix,
                 "origin_asn": origin_asn,
@@ -250,6 +404,197 @@ class Store:
                 "removed": removed,
                 "active_version": self.active_version,
                 "processed_at": utc_now_iso(),
+            }
+
+    # ----------------------------------------------------- UPDATE packet API
+
+    def apply_update(
+        self,
+        collector: str,
+        peer: str,
+        origin_asn: int,
+        withdrawn_prefixes: list[str],
+        announced_prefixes: list[str],
+    ) -> dict:
+        """Apply one decoded IPv4 BGP UPDATE packet atomically.
+
+        Validation (prefix/ASN shape, non-empty packet) happens at the API
+        layer before this call, so reaching here means the whole packet is
+        acceptable. All mutations happen under the single store lock and only
+        prefixes named in the packet are touched; on any unexpected error the
+        caller rejects the request and the partial in-lock state is irrelevant
+        because no other thread can observe it (exceptions propagate without
+        committing any response).
+        """
+        with self.lock:
+            now = utc_now_iso()
+            peer_key = (collector, peer)
+            source_id = self.peer_source_id(collector, peer)
+            rib = self.peer_ribs.setdefault(peer_key, {})
+
+            # A prefix both withdrawn and announced in one packet is an
+            # announcement: announcements take precedence and are processed
+            # once. Pydantic already canonicalized the prefixes; de-duplicate
+            # while preserving first-seen order.
+            announced: list[str] = list(dict.fromkeys(announced_prefixes))
+            announced_set = set(announced)
+            withdrawn = [
+                p for p in dict.fromkeys(withdrawn_prefixes) if p not in announced_set
+            ]
+            touched: set[str] = announced_set | set(withdrawn)
+
+            actions: list[dict] = []
+            withdrawn_actions: list[dict] = []
+            announced_actions: list[dict] = []
+            reoriginated: list[dict] = []
+
+            def record_action(action: dict) -> None:
+                actions.append(action)
+                if action["action"] == "withdrawn":
+                    withdrawn_actions.append(action)
+                else:
+                    announced_actions.append(action)
+                if action["action"] == "re-originated":
+                    reoriginated.append(action)
+
+            # --- withdrawals -------------------------------------------------
+            for prefix in withdrawn:
+                entry = rib.pop(prefix, None)
+                if entry is None:
+                    # Nothing from this peer for the prefix (unknown or already
+                    # withdrawn): idempotent no-op, other sources are untouched.
+                    record_action(
+                        {
+                            "action": "withdrawn",
+                            "prefix": prefix,
+                            "peer_previous_origin_asn": None,
+                            "effect": "no_change",
+                        }
+                    )
+                    continue
+                remaining = self._detach_source(
+                    prefix, entry.origin_asn, source_id
+                )
+                record_action(
+                    {
+                        "action": "withdrawn",
+                        "prefix": prefix,
+                        "peer_previous_origin_asn": entry.origin_asn,
+                        "effect": "route_removed"
+                        if remaining is None
+                        else "source_removed",
+                        "remaining_source_count": 0
+                        if remaining is None
+                        else len(remaining.sources),
+                    }
+                )
+
+            # --- announcements -----------------------------------------------
+            for prefix in announced:
+                entry = rib.get(prefix)
+                if entry is None:
+                    first_seen = now
+                    previous_origin: Optional[int] = None
+                else:
+                    first_seen = entry.first_seen_at
+                    previous_origin = entry.origin_asn
+
+                source = SourceEntry(
+                    source_kind=PEER_SOURCE_KIND,
+                    source_id=source_id,
+                    collector=collector,
+                    peer=peer,
+                    first_seen_at=first_seen,
+                    last_seen_at=now,
+                )
+
+                if previous_origin is not None and previous_origin != int(origin_asn):
+                    # Re-origination: this peer's source moves to the new ASN.
+                    # The old route loses this source (removed entirely when it
+                    # was the last one); the new route gains it.
+                    old_remaining = self._detach_source(
+                        prefix, previous_origin, source_id
+                    )
+                    new_route = self._attach_source(prefix, origin_asn, source)
+                    rib[prefix] = PeerPrefixEntry(
+                        origin_asn=int(origin_asn),
+                        first_seen_at=first_seen,
+                        last_seen_at=now,
+                    )
+                    record_action(
+                        {
+                            "action": "re-originated",
+                            "prefix": prefix,
+                            "peer_previous_origin_asn": previous_origin,
+                            "origin_asn": int(origin_asn),
+                            "old_route_effect": "route_removed"
+                            if old_remaining is None
+                            else "source_removed",
+                            "effect": "route_added"
+                            if len(new_route.sources) == 1
+                            else "source_added",
+                            "route_source_count": len(new_route.sources),
+                        }
+                    )
+                else:
+                    route = self._attach_source(prefix, origin_asn, source)
+                    rib[prefix] = PeerPrefixEntry(
+                        origin_asn=int(origin_asn),
+                        first_seen_at=first_seen,
+                        last_seen_at=now,
+                    )
+                    if previous_origin == int(origin_asn):
+                        effect = "refreshed"
+                    else:
+                        effect = (
+                            "route_added"
+                            if len(route.sources) == 1
+                            else "source_added"
+                        )
+                    record_action(
+                        {
+                            "action": "announced",
+                            "prefix": prefix,
+                            "origin_asn": int(origin_asn),
+                            "peer_previous_origin_asn": previous_origin,
+                            "effect": effect,
+                            "route_source_count": len(route.sources),
+                        }
+                    )
+
+            # Snapshot only the routes for prefixes this packet touched, in
+            # their fully applied (after-packet) state.
+            affected_routes = [
+                self.routes[key].as_dict()
+                for key in sorted(self.routes)
+                if key[0] in touched
+            ]
+            for item in affected_routes:
+                item["validation"] = evaluate_route(
+                    item["prefix"], item["origin_asn"], self.active_records
+                )
+
+            return {
+                "accepted": True,
+                "received_at": now,
+                "active_version": self.active_version,
+                "active_fingerprint": self.active_fingerprint,
+                "collector": collector,
+                "peer": peer,
+                "source_kind": PEER_SOURCE_KIND,
+                "source_id": source_id,
+                "origin_asn": int(origin_asn),
+                "withdrawn_prefixes": withdrawn,
+                "announced_prefixes": announced,
+                "prefixes_touched": sorted(touched),
+                "summary": {
+                    "withdrawn": len(withdrawn_actions),
+                    "announced": len(announced_actions),
+                    "re_originated": len(reoriginated),
+                    "routes_for_touched_prefixes": len(affected_routes),
+                },
+                "actions": actions,
+                "routes": affected_routes,
             }
 
     # ------------------------------------------------------------- candidates

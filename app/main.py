@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 from . import __version__
 from .models import (
     AnnouncementIn,
+    BgpUpdateIn,
     CandidateTableIn,
     EnableIn,
     PutCandidateIn,
@@ -65,6 +66,7 @@ def root() -> dict:
             "routes": "GET /api/routes?state=valid|invalid|not_found",
             "announcements": "POST /api/bgp/announcements",
             "withdrawals": "POST /api/bgp/withdrawals",
+            "bgp_updates": "POST /api/bgp/updates",
             "submit_candidate": "POST /api/candidates",
             "replace_candidate": "PUT /api/candidates/{candidate_id}",
             "list_candidates": "GET /api/candidates",
@@ -118,6 +120,24 @@ def post_withdrawal(payload: WithdrawalIn) -> dict:
         prefix=payload.prefix,
         origin_asn=payload.origin_asn,
         collector=payload.collector,
+    )
+
+
+@app.post("/api/bgp/updates", tags=["bgp"], status_code=200)
+def post_bgp_update(payload: BgpUpdateIn) -> dict:
+    """Receive one decoded IPv4 BGP UPDATE packet.
+
+    The whole packet is validated by Pydantic before any state change: a bad
+    prefix/ASN, a missing collector/peer, or an empty packet yields 422 and
+    the live table is untouched. An accepted packet is applied atomically
+    under the store lock and only its own prefixes are modified.
+    """
+    return store.apply_update(
+        collector=payload.collector,
+        peer=payload.peer,
+        origin_asn=payload.origin_asn,
+        withdrawn_prefixes=list(payload.withdrawn_prefixes),
+        announced_prefixes=list(payload.announced_prefixes),
     )
 
 

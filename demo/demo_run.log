@@ -8,10 +8,12 @@
 <<< HTTP 200
   {
     "status": "ok",
-    "time": "2026-11-26T16:27:34.124518+00:00",
+    "time": "2026-11-26T20:04:05.056856+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
     "announced_routes": 0,
+    "announced_sources": 0,
+    "tracked_peers": 0,
     "invalid_routes_under_active_table": 0,
     "candidates": 0
   }
@@ -24,7 +26,7 @@
     "description": "预置生效表：旧 RPKI 验证器已核验的 IPv4 授权记录（演示数据，使用 RFC5737/2544 文档网段）",
     "fingerprint": "sha256:0c53551b3ff4b795",
     "record_count": 3,
-    "activated_at": "2026-11-26T16:27:31.244205+00:00",
+    "activated_at": "2026-11-26T20:03:45.443187+00:00",
     "records": [
       {
         "prefix": "192.0.2.0/24",
@@ -60,17 +62,31 @@
 <<< HTTP 200
   {
     "accepted": true,
-    "received_at": "2026-11-26T16:27:34.268100+00:00",
+    "received_at": "2026-11-26T20:04:05.228610+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "source_kind": "legacy",
+    "source_id": "legacy:d3c45f03e0684808af0e23ef2c98a7ab",
     "route": {
       "prefix": "192.0.2.0/24",
       "origin_asn": 65001,
-      "first_seen_at": "2026-11-26T16:27:34.268100+00:00",
-      "last_seen_at": "2026-11-26T16:27:34.268100+00:00",
+      "first_seen_at": "2026-11-26T20:04:05.228610+00:00",
+      "last_seen_at": "2026-11-26T20:04:05.228610+00:00",
       "announcement_count": 1,
       "last_collector": "collector-a",
-      "last_peer": "198.51.100.1"
+      "last_peer": "198.51.100.1",
+      "source_count": 1,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:d3c45f03e0684808af0e23ef2c98a7ab",
+          "collector": "collector-a",
+          "peer": "198.51.100.1",
+          "first_seen_at": "2026-11-26T20:04:05.228610+00:00",
+          "last_seen_at": "2026-11-26T20:04:05.228610+00:00",
+          "announcement_count": 1
+        }
+      ]
     },
     "validation": {
       "state": "valid",
@@ -98,17 +114,31 @@
 <<< HTTP 200
   {
     "accepted": true,
-    "received_at": "2026-11-26T16:27:34.341042+00:00",
+    "received_at": "2026-11-26T20:04:05.320026+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "source_kind": "legacy",
+    "source_id": "legacy:aa005b9d95154110933ab9e4334f9a5f",
     "route": {
       "prefix": "192.0.2.128/25",
       "origin_asn": 65001,
-      "first_seen_at": "2026-11-26T16:27:34.341042+00:00",
-      "last_seen_at": "2026-11-26T16:27:34.341042+00:00",
+      "first_seen_at": "2026-11-26T20:04:05.320026+00:00",
+      "last_seen_at": "2026-11-26T20:04:05.320026+00:00",
       "announcement_count": 1,
       "last_collector": "collector-a",
-      "last_peer": null
+      "last_peer": null,
+      "source_count": 1,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:aa005b9d95154110933ab9e4334f9a5f",
+          "collector": "collector-a",
+          "peer": null,
+          "first_seen_at": "2026-11-26T20:04:05.320026+00:00",
+          "last_seen_at": "2026-11-26T20:04:05.320026+00:00",
+          "announcement_count": 1
+        }
+      ]
     },
     "validation": {
       "state": "valid",
@@ -136,17 +166,31 @@
 <<< HTTP 200
   {
     "accepted": true,
-    "received_at": "2026-11-26T16:27:34.418088+00:00",
+    "received_at": "2026-11-26T20:04:05.406821+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "source_kind": "legacy",
+    "source_id": "legacy:3a21e799bc7f436ba3c73d8ae9742d3b",
     "route": {
       "prefix": "198.51.100.128/25",
       "origin_asn": 65002,
-      "first_seen_at": "2026-11-26T16:27:34.418088+00:00",
-      "last_seen_at": "2026-11-26T16:27:34.418088+00:00",
+      "first_seen_at": "2026-11-26T20:04:05.406821+00:00",
+      "last_seen_at": "2026-11-26T20:04:05.406821+00:00",
       "announcement_count": 1,
       "last_collector": "collector-b",
-      "last_peer": null
+      "last_peer": null,
+      "source_count": 1,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:3a21e799bc7f436ba3c73d8ae9742d3b",
+          "collector": "collector-b",
+          "peer": null,
+          "first_seen_at": "2026-11-26T20:04:05.406821+00:00",
+          "last_seen_at": "2026-11-26T20:04:05.406821+00:00",
+          "announcement_count": 1
+        }
+      ]
     },
     "validation": {
       "state": "valid",
@@ -173,17 +217,31 @@
 <<< HTTP 200
   {
     "accepted": true,
-    "received_at": "2026-11-26T16:27:34.493963+00:00",
+    "received_at": "2026-11-26T20:04:05.512265+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "source_kind": "legacy",
+    "source_id": "legacy:07ad6f14e7d44209857a98b6e4cb974a",
     "route": {
       "prefix": "203.0.113.0/24",
       "origin_asn": 65003,
-      "first_seen_at": "2026-11-26T16:27:34.493963+00:00",
-      "last_seen_at": "2026-11-26T16:27:34.493963+00:00",
+      "first_seen_at": "2026-11-26T20:04:05.512265+00:00",
+      "last_seen_at": "2026-11-26T20:04:05.512265+00:00",
       "announcement_count": 1,
       "last_collector": null,
-      "last_peer": null
+      "last_peer": null,
+      "source_count": 1,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:07ad6f14e7d44209857a98b6e4cb974a",
+          "collector": null,
+          "peer": null,
+          "first_seen_at": "2026-11-26T20:04:05.512265+00:00",
+          "last_seen_at": "2026-11-26T20:04:05.512265+00:00",
+          "announcement_count": 1
+        }
+      ]
     },
     "validation": {
       "state": "valid",
@@ -210,17 +268,31 @@
 <<< HTTP 200
   {
     "accepted": true,
-    "received_at": "2026-11-26T16:27:34.570884+00:00",
+    "received_at": "2026-11-26T20:04:05.596365+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "source_kind": "legacy",
+    "source_id": "legacy:5ebf16eeb07f40c4a41fe7548158bb55",
     "route": {
       "prefix": "198.18.0.0/16",
       "origin_asn": 65010,
-      "first_seen_at": "2026-11-26T16:27:34.570884+00:00",
-      "last_seen_at": "2026-11-26T16:27:34.570884+00:00",
+      "first_seen_at": "2026-11-26T20:04:05.596365+00:00",
+      "last_seen_at": "2026-11-26T20:04:05.596365+00:00",
       "announcement_count": 1,
       "last_collector": null,
-      "last_peer": null
+      "last_peer": null,
+      "source_count": 1,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:5ebf16eeb07f40c4a41fe7548158bb55",
+          "collector": null,
+          "peer": null,
+          "first_seen_at": "2026-11-26T20:04:05.596365+00:00",
+          "last_seen_at": "2026-11-26T20:04:05.596365+00:00",
+          "announcement_count": 1
+        }
+      ]
     },
     "validation": {
       "state": "not_found",
@@ -271,15 +343,15 @@
       "description": "新验证器导出的候选表（草案：198.18/16 maxLength=16）",
       "fingerprint": "sha256:dbd27df3c440d1bb",
       "record_count": 4,
-      "created_at": "2026-11-26T16:27:34.655078+00:00",
-      "updated_at": "2026-11-26T16:27:34.655078+00:00",
-      "latest_trial_id": "trial-ee49c4ff2b37",
+      "created_at": "2026-11-26T20:04:05.678183+00:00",
+      "updated_at": "2026-11-26T20:04:05.678183+00:00",
+      "latest_trial_id": "trial-ff41592b6fe9",
       "enabled_at": null
     },
     "trial": {
-      "trial_id": "trial-ee49c4ff2b37",
+      "trial_id": "trial-ff41592b6fe9",
       "candidate_id": "cutover",
-      "created_at": "2026-11-26T16:27:34.655406+00:00",
+      "created_at": "2026-11-26T20:04:05.678799+00:00",
       "authorization_version": "2026-11-26-v2-rc1",
       "authorization_fingerprint": "sha256:dbd27df3c440d1bb",
       "active_version_at_trial": "2026-11-26-active-1",
@@ -301,7 +373,7 @@
       }
     }
   }
-    [captured] TRIAL_RC1=trial-ee49c4ff2b37
+    [captured] TRIAL_RC1=trial-ff41592b6fe9
 
 ======================================================================
  3. 同一候选更新为 rc2 整表（maxLength 调整为 24），自动试算：无新增 Invalid
@@ -345,15 +417,15 @@
       "description": "新验证器导出的候选表（终稿：198.18/16 maxLength=24）",
       "fingerprint": "sha256:7c766f8898d09791",
       "record_count": 4,
-      "created_at": "2026-11-26T16:27:34.655078+00:00",
-      "updated_at": "2026-11-26T16:27:34.787454+00:00",
-      "latest_trial_id": "trial-696b056aa2f5",
+      "created_at": "2026-11-26T20:04:05.678183+00:00",
+      "updated_at": "2026-11-26T20:04:05.792742+00:00",
+      "latest_trial_id": "trial-a37c02e1f1ab",
       "enabled_at": null
     },
     "trial": {
-      "trial_id": "trial-696b056aa2f5",
+      "trial_id": "trial-a37c02e1f1ab",
       "candidate_id": "cutover",
-      "created_at": "2026-11-26T16:27:34.788361+00:00",
+      "created_at": "2026-11-26T20:04:05.793313+00:00",
       "authorization_version": "2026-11-26-v2",
       "authorization_fingerprint": "sha256:7c766f8898d09791",
       "active_version_at_trial": "2026-11-26-active-1",
@@ -375,7 +447,7 @@
       }
     }
   }
-    [captured] TRIAL_RC2=trial-696b056aa2f5
+    [captured] TRIAL_RC2=trial-a37c02e1f1ab
     trial.new_invalid_count = 0
 
 ======================================================================
@@ -386,7 +458,7 @@
 >>> POST /api/candidates/cutover/enable
     request body:
       {
-        "trial_id": "trial-ee49c4ff2b37"
+        "trial_id": "trial-ff41592b6fe9"
       }
 <<< HTTP 409
   {
@@ -394,7 +466,7 @@
       "code": "RETRIAL_REQUIRED",
       "message": "试算所用授权表已变更（version/records），请重新试算后再启用",
       "candidate_id": "cutover",
-      "trial_id": "trial-ee49c4ff2b37",
+      "trial_id": "trial-ff41592b6fe9",
       "reason": "candidate_authorization_changed",
       "changed_fields": [
         "version",
@@ -415,9 +487,9 @@
 >>> POST /api/candidates/cutover/trial
 <<< HTTP 200
   {
-    "trial_id": "trial-c3916733e644",
+    "trial_id": "trial-014d773f4a89",
     "candidate_id": "cutover",
-    "created_at": "2026-11-26T16:27:35.034466+00:00",
+    "created_at": "2026-11-26T20:04:06.012420+00:00",
     "authorization_version": "2026-11-26-v2",
     "authorization_fingerprint": "sha256:7c766f8898d09791",
     "active_version_at_trial": "2026-11-26-active-1",
@@ -438,7 +510,7 @@
       }
     }
   }
-    [captured] TRIAL_FRESH=trial-c3916733e644
+    [captured] TRIAL_FRESH=trial-014d773f4a89
 
 ======================================================================
  6. 试算后新到两条通告：旧生效表无覆盖 -> 回执均为 not_found（照常放行）
@@ -456,17 +528,31 @@
 <<< HTTP 200
   {
     "accepted": true,
-    "received_at": "2026-11-26T16:27:35.172257+00:00",
+    "received_at": "2026-11-26T20:04:06.130140+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "source_kind": "legacy",
+    "source_id": "legacy:9ee0704a93d748908ccc5c88afbb4b98",
     "route": {
       "prefix": "198.18.1.0/24",
       "origin_asn": 65099,
-      "first_seen_at": "2026-11-26T16:27:35.172257+00:00",
-      "last_seen_at": "2026-11-26T16:27:35.172257+00:00",
+      "first_seen_at": "2026-11-26T20:04:06.130140+00:00",
+      "last_seen_at": "2026-11-26T20:04:06.130140+00:00",
       "announcement_count": 1,
       "last_collector": "collector-c",
-      "last_peer": "198.51.100.9"
+      "last_peer": "198.51.100.9",
+      "source_count": 1,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:9ee0704a93d748908ccc5c88afbb4b98",
+          "collector": "collector-c",
+          "peer": "198.51.100.9",
+          "first_seen_at": "2026-11-26T20:04:06.130140+00:00",
+          "last_seen_at": "2026-11-26T20:04:06.130140+00:00",
+          "announcement_count": 1
+        }
+      ]
     },
     "validation": {
       "state": "not_found",
@@ -486,17 +572,31 @@
 <<< HTTP 200
   {
     "accepted": true,
-    "received_at": "2026-11-26T16:27:35.262325+00:00",
+    "received_at": "2026-11-26T20:04:06.215580+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
+    "source_kind": "legacy",
+    "source_id": "legacy:b143a18799f149f494b3249cafb04e6f",
     "route": {
       "prefix": "198.18.0.0/25",
       "origin_asn": 65010,
-      "first_seen_at": "2026-11-26T16:27:35.262325+00:00",
-      "last_seen_at": "2026-11-26T16:27:35.262325+00:00",
+      "first_seen_at": "2026-11-26T20:04:06.215580+00:00",
+      "last_seen_at": "2026-11-26T20:04:06.215580+00:00",
       "announcement_count": 1,
       "last_collector": "collector-c",
-      "last_peer": null
+      "last_peer": null,
+      "source_count": 1,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:b143a18799f149f494b3249cafb04e6f",
+          "collector": "collector-c",
+          "peer": null,
+          "first_seen_at": "2026-11-26T20:04:06.215580+00:00",
+          "last_seen_at": "2026-11-26T20:04:06.215580+00:00",
+          "announcement_count": 1
+        }
+      ]
     },
     "validation": {
       "state": "not_found",
@@ -513,7 +613,7 @@
 >>> POST /api/candidates/cutover/enable
     request body:
       {
-        "trial_id": "trial-c3916733e644"
+        "trial_id": "trial-014d773f4a89"
       }
 <<< HTTP 409
   {
@@ -521,11 +621,11 @@
       "code": "ENABLE_BLOCKED",
       "message": "启用重核发现 2 条将新增为 Invalid 的在播路由，已保留原生效表；请撤回相关路由或修订候选表",
       "candidate_id": "cutover",
-      "trial_id": "trial-c3916733e644",
+      "trial_id": "trial-014d773f4a89",
       "active_version": "2026-11-26-active-1",
       "active_fingerprint": "sha256:0c53551b3ff4b795",
       "recheck": {
-        "checked_at": "2026-11-26T16:27:35.367837+00:00",
+        "checked_at": "2026-11-26T20:04:06.304350+00:00",
         "routes_checked": 7,
         "new_invalid_count": 2
       },
@@ -545,8 +645,8 @@
               "length_ok": false
             }
           ],
-          "first_seen_at": "2026-11-26T16:27:35.262325+00:00",
-          "last_seen_at": "2026-11-26T16:27:35.262325+00:00",
+          "first_seen_at": "2026-11-26T20:04:06.215580+00:00",
+          "last_seen_at": "2026-11-26T20:04:06.215580+00:00",
           "collector": "collector-c"
         },
         {
@@ -564,8 +664,8 @@
               "length_ok": true
             }
           ],
-          "first_seen_at": "2026-11-26T16:27:35.172257+00:00",
-          "last_seen_at": "2026-11-26T16:27:35.172257+00:00",
+          "first_seen_at": "2026-11-26T20:04:06.130140+00:00",
+          "last_seen_at": "2026-11-26T20:04:06.130140+00:00",
           "collector": "collector-c"
         }
       ]
@@ -581,10 +681,12 @@
 <<< HTTP 200
   {
     "status": "ok",
-    "time": "2026-11-26T16:27:35.426630+00:00",
+    "time": "2026-11-26T20:04:06.354316+00:00",
     "active_version": "2026-11-26-active-1",
     "active_fingerprint": "sha256:0c53551b3ff4b795",
     "announced_routes": 7,
+    "announced_sources": 7,
+    "tracked_peers": 0,
     "invalid_routes_under_active_table": 0,
     "candidates": 1
   }
@@ -599,11 +701,23 @@
       {
         "prefix": "198.18.0.0/16",
         "origin_asn": 65010,
-        "first_seen_at": "2026-11-26T16:27:34.570884+00:00",
-        "last_seen_at": "2026-11-26T16:27:34.570884+00:00",
+        "first_seen_at": "2026-11-26T20:04:05.596365+00:00",
+        "last_seen_at": "2026-11-26T20:04:05.596365+00:00",
         "announcement_count": 1,
         "last_collector": null,
         "last_peer": null,
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "legacy",
+            "source_id": "legacy:5ebf16eeb07f40c4a41fe7548158bb55",
+            "collector": null,
+            "peer": null,
+            "first_seen_at": "2026-11-26T20:04:05.596365+00:00",
+            "last_seen_at": "2026-11-26T20:04:05.596365+00:00",
+            "announcement_count": 1
+          }
+        ],
         "validation": {
           "state": "not_found",
           "reason": null,
@@ -613,11 +727,23 @@
       {
         "prefix": "198.18.0.0/25",
         "origin_asn": 65010,
-        "first_seen_at": "2026-11-26T16:27:35.262325+00:00",
-        "last_seen_at": "2026-11-26T16:27:35.262325+00:00",
+        "first_seen_at": "2026-11-26T20:04:06.215580+00:00",
+        "last_seen_at": "2026-11-26T20:04:06.215580+00:00",
         "announcement_count": 1,
         "last_collector": "collector-c",
         "last_peer": null,
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "legacy",
+            "source_id": "legacy:b143a18799f149f494b3249cafb04e6f",
+            "collector": "collector-c",
+            "peer": null,
+            "first_seen_at": "2026-11-26T20:04:06.215580+00:00",
+            "last_seen_at": "2026-11-26T20:04:06.215580+00:00",
+            "announcement_count": 1
+          }
+        ],
         "validation": {
           "state": "not_found",
           "reason": null,
@@ -627,11 +753,23 @@
       {
         "prefix": "198.18.1.0/24",
         "origin_asn": 65099,
-        "first_seen_at": "2026-11-26T16:27:35.172257+00:00",
-        "last_seen_at": "2026-11-26T16:27:35.172257+00:00",
+        "first_seen_at": "2026-11-26T20:04:06.130140+00:00",
+        "last_seen_at": "2026-11-26T20:04:06.130140+00:00",
         "announcement_count": 1,
         "last_collector": "collector-c",
         "last_peer": "198.51.100.9",
+        "source_count": 1,
+        "sources": [
+          {
+            "source_kind": "legacy",
+            "source_id": "legacy:9ee0704a93d748908ccc5c88afbb4b98",
+            "collector": "collector-c",
+            "peer": "198.51.100.9",
+            "first_seen_at": "2026-11-26T20:04:06.130140+00:00",
+            "last_seen_at": "2026-11-26T20:04:06.130140+00:00",
+            "announcement_count": 1
+          }
+        ],
         "validation": {
           "state": "not_found",
           "reason": null,
@@ -662,21 +800,27 @@
       {
         "prefix": "198.18.1.0/24",
         "origin_asn": 65099,
-        "first_seen_at": "2026-11-26T16:27:35.172257+00:00",
-        "last_seen_at": "2026-11-26T16:27:35.172257+00:00",
-        "announcement_count": 1,
-        "last_collector": "collector-c",
-        "last_peer": "198.51.100.9",
+        "source_kind": "legacy",
+        "source_id": "legacy:9ee0704a93d748908ccc5c88afbb4b98",
         "last_validation_under_active_table": {
           "state": "not_found",
           "reason": null,
           "covering": []
         },
+        "source": {
+          "source_kind": "legacy",
+          "source_id": "legacy:9ee0704a93d748908ccc5c88afbb4b98",
+          "collector": "collector-c",
+          "peer": "198.51.100.9",
+          "first_seen_at": "2026-11-26T20:04:06.130140+00:00",
+          "last_seen_at": "2026-11-26T20:04:06.130140+00:00",
+          "announcement_count": 1
+        },
         "withdrawn_by_collector": "collector-c"
       }
     ],
     "active_version": "2026-11-26-active-1",
-    "processed_at": "2026-11-26T16:27:35.583354+00:00"
+    "processed_at": "2026-11-26T20:04:06.510299+00:00"
   }
 
 ----------------------------------------------------------------------
@@ -695,20 +839,26 @@
       {
         "prefix": "198.18.0.0/25",
         "origin_asn": 65010,
-        "first_seen_at": "2026-11-26T16:27:35.262325+00:00",
-        "last_seen_at": "2026-11-26T16:27:35.262325+00:00",
-        "announcement_count": 1,
-        "last_collector": "collector-c",
-        "last_peer": null,
+        "source_kind": "legacy",
+        "source_id": "legacy:b143a18799f149f494b3249cafb04e6f",
         "last_validation_under_active_table": {
           "state": "not_found",
           "reason": null,
           "covering": []
+        },
+        "source": {
+          "source_kind": "legacy",
+          "source_id": "legacy:b143a18799f149f494b3249cafb04e6f",
+          "collector": "collector-c",
+          "peer": null,
+          "first_seen_at": "2026-11-26T20:04:06.215580+00:00",
+          "last_seen_at": "2026-11-26T20:04:06.215580+00:00",
+          "announcement_count": 1
         }
       }
     ],
     "active_version": "2026-11-26-active-1",
-    "processed_at": "2026-11-26T16:27:35.662692+00:00"
+    "processed_at": "2026-11-26T20:04:06.611174+00:00"
   }
 
 ======================================================================
@@ -719,20 +869,20 @@
 >>> POST /api/candidates/cutover/enable
     request body:
       {
-        "trial_id": "trial-c3916733e644"
+        "trial_id": "trial-014d773f4a89"
       }
 <<< HTTP 200
   {
     "enabled": true,
     "already_active": false,
     "candidate_id": "cutover",
-    "trial_id": "trial-c3916733e644",
+    "trial_id": "trial-014d773f4a89",
     "previous_active_version": "2026-11-26-active-1",
     "active_version": "2026-11-26-v2",
     "active_fingerprint": "sha256:7c766f8898d09791",
-    "activated_at": "2026-11-26T16:27:35.758457+00:00",
+    "activated_at": "2026-11-26T20:04:06.712847+00:00",
     "recheck": {
-      "checked_at": "2026-11-26T16:27:35.758443+00:00",
+      "checked_at": "2026-11-26T20:04:06.712823+00:00",
       "routes_checked": 5,
       "new_invalid_count": 0
     }
@@ -753,17 +903,31 @@
 <<< HTTP 200
   {
     "accepted": true,
-    "received_at": "2026-11-26T16:27:35.854789+00:00",
+    "received_at": "2026-11-26T20:04:06.802453+00:00",
     "active_version": "2026-11-26-v2",
     "active_fingerprint": "sha256:7c766f8898d09791",
+    "source_kind": "legacy",
+    "source_id": "legacy:8d5e49def22d4b08a846baa75ee80692",
     "route": {
       "prefix": "198.18.1.0/24",
       "origin_asn": 65099,
-      "first_seen_at": "2026-11-26T16:27:35.854789+00:00",
-      "last_seen_at": "2026-11-26T16:27:35.854789+00:00",
+      "first_seen_at": "2026-11-26T20:04:06.802453+00:00",
+      "last_seen_at": "2026-11-26T20:04:06.802453+00:00",
       "announcement_count": 1,
       "last_collector": "collector-c",
-      "last_peer": null
+      "last_peer": null,
+      "source_count": 1,
+      "sources": [
+        {
+          "source_kind": "legacy",
+          "source_id": "legacy:8d5e49def22d4b08a846baa75ee80692",
+          "collector": "collector-c",
+          "peer": null,
+          "first_seen_at": "2026-11-26T20:04:06.802453+00:00",
+          "last_seen_at": "2026-11-26T20:04:06.802453+00:00",
+          "announcement_count": 1
+        }
+      ]
     },
     "validation": {
       "state": "invalid",
@@ -789,10 +953,12 @@
 <<< HTTP 200
   {
     "status": "ok",
-    "time": "2026-11-26T16:27:35.901103+00:00",
+    "time": "2026-11-26T20:04:06.850141+00:00",
     "active_version": "2026-11-26-v2",
     "active_fingerprint": "sha256:7c766f8898d09791",
     "announced_routes": 6,
+    "announced_sources": 6,
+    "tracked_peers": 0,
     "invalid_routes_under_active_table": 1,
     "candidates": 1
   }
@@ -805,7 +971,7 @@
     "description": "新验证器导出的候选表（终稿：198.18/16 maxLength=24）",
     "fingerprint": "sha256:7c766f8898d09791",
     "record_count": 4,
-    "activated_at": "2026-11-26T16:27:35.758457+00:00",
+    "activated_at": "2026-11-26T20:04:06.712847+00:00",
     "records": [
       {
         "prefix": "192.0.2.0/24",

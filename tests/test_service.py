@@ -360,3 +360,396 @@ def test_enable_without_trial_for_freshly_posted_candidate_uses_latest(client):
     r = enable(client, "auto")
     assert r.status_code == 200, r.text
     assert r.json()["active_version"] == "v9"
+
+
+# ---------------------------------------------------------------------------
+# Decoded BGP UPDATE packet ingress (new collector feed)
+# ---------------------------------------------------------------------------
+
+
+def update(client: TestClient, collector: str, peer: str, asn, **fields):
+    body = {
+        "collector": collector,
+        "peer": peer,
+        "origin_asn": asn,
+        "withdrawn_prefixes": fields.pop("withdrawn", []),
+        "announced_prefixes": fields.pop("announced", []),
+        **fields,
+    }
+    r = client.post("/api/bgp/updates", json=body)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def route_index(client: TestClient):
+    routes = client.get("/api/routes").json()["routes"]
+    return {(r["prefix"], r["origin_asn"]): r for r in routes}
+
+
+def test_update_announcement_creates_route_with_peer_source(client):
+    data = update(
+        client, "collector-a", "198.51.100.1", 65001,
+        announced=["192.0.2.0/24"],
+    )
+    assert data["source_kind"] == "peer"
+    assert data["source_id"] == "peer:collector-a/198.51.100.1"
+    assert data["summary"]["announced"] == 1
+    action = data["actions"][0]
+    assert action["action"] == "announced"
+    assert action["effect"] == "route_added"
+
+    route = route_index(client)[("192.0.2.0/24", 65001)]
+    assert route["source_count"] == 1
+    source = route["sources"][0]
+    assert source["source_kind"] == "peer"
+    assert source["collector"] == "collector-a"
+    assert source["peer"] == "198.51.100.1"
+    assert route["validation"]["state"] == "valid"
+
+
+def test_same_peer_same_prefix_keeps_only_latest_origin(client):
+    update(client, "c1", "p1", 65001, announced=["192.0.2.0/24"])
+    data = update(client, "c1", "p1", 65099, announced=["192.0.2.0/24"])
+
+    action = data["actions"][0]
+    assert action["action"] == "re-originated"
+    assert action["peer_previous_origin_asn"] == 65001
+    assert action["origin_asn"] == 65099
+    assert action["old_route_effect"] == "route_removed"
+
+    index = route_index(client)
+    assert ("192.0.2.0/24", 65001) not in index
+    route = index[("192.0.2.0/24", 65099)]
+    assert route["source_count"] == 1
+    assert route["sources"][0]["peer"] == "p1"
+    # first_seen is preserved across the re-origination, last_seen refreshed.
+    assert route["sources"][0]["first_seen_at"] == route["first_seen_at"]
+
+
+def test_withdraw_and_announce_same_prefix_in_one_packet_announce_wins(client):
+    data = update(
+        client, "c1", "p1", 65001,
+        withdrawn=["192.0.2.0/24"],
+        announced=["192.0.2.0/24"],
+    )
+    # No withdrawal action at all: the prefix is treated as announced once.
+    assert data["withdrawn_prefixes"] == []
+    assert data["announced_prefixes"] == ["192.0.2.0/24"]
+    assert data["summary"] == {
+        "withdrawn": 0,
+        "announced": 1,
+        "re_originated": 0,
+        "routes_for_touched_prefixes": 1,
+    }
+    assert ("192.0.2.0/24", 65001) in route_index(client)
+
+
+def test_route_removed_only_after_last_source_withdraws(client):
+    # Two neighbors of (possibly different) collectors announce the same route.
+    update(client, "collector-a", "peer-1", 65001, announced=["192.0.2.0/24"])
+    update(client, "collector-a", "peer-2", 65001, announced=["192.0.2.0/24"])
+    route = route_index(client)[("192.0.2.0/24", 65001)]
+    assert route["source_count"] == 2
+
+    data = update(
+        client, "collector-a", "peer-1", 65001,
+        withdrawn=["192.0.2.0/24"],
+    )
+    assert data["actions"][0]["effect"] == "source_removed"
+    route = route_index(client)[("192.0.2.0/24", 65001)]
+    assert route["source_count"] == 1
+    assert route["sources"][0]["peer"] == "peer-2"
+
+    data = update(
+        client, "collector-a", "peer-2", 65001,
+        withdrawn=["192.0.2.0/24"],
+    )
+    assert data["actions"][0]["effect"] == "route_removed"
+    assert ("192.0.2.0/24", 65001) not in route_index(client)
+
+
+def test_withdrawal_is_scoped_to_the_sending_peer_only(client):
+    update(client, "collector-a", "peer-1", 65001, announced=["192.0.2.0/24"])
+    update(client, "collector-a", "peer-2", 65001, announced=["192.0.2.0/24"])
+
+    # A peer that never announced this prefix withdrawing it is a no-op and
+    # must not remove the other peers' sources.
+    data = update(
+        client, "collector-a", "peer-3", 65001,
+        withdrawn=["192.0.2.0/24"],
+    )
+    assert data["actions"][0]["effect"] == "no_change"
+    route = route_index(client)[("192.0.2.0/24", 65001)]
+    assert route["source_count"] == 2
+    assert {s["peer"] for s in route["sources"]} == {"peer-1", "peer-2"}
+
+
+def test_unknown_withdrawal_is_idempotent_and_changes_nothing(client):
+    update(client, "c1", "p1", 65001, announced=["192.0.2.0/24"])
+    before = client.get("/api/routes").json()
+    data = update(client, "c1", "p1", 65001, withdrawn=["198.18.0.0/16"])
+    assert data["actions"][0]["effect"] == "no_change"
+    assert client.get("/api/routes").json() == before
+
+
+def test_reorigination_when_other_sources_keep_both_routes(client):
+    # Add-Path is unsupported: each peer has one origin per prefix.
+    # peer-1 announces 65001, peer-2 announces 65099 for the same prefix.
+    update(client, "c1", "peer-1", 65001, announced=["192.0.2.0/24"])
+    update(client, "c1", "peer-2", 65099, announced=["192.0.2.0/24"])
+
+    index = route_index(client)
+    assert index[("192.0.2.0/24", 65001)]["source_count"] == 1
+    assert index[("192.0.2.0/24", 65099)]["source_count"] == 1
+
+    # Re-announcing the same origin is a refresh, not a re-origination.
+    data = update(client, "c1", "peer-2", 65099, announced=["192.0.2.0/24"])
+    assert data["actions"][0]["action"] == "announced"
+    assert data["actions"][0]["effect"] == "refreshed"
+
+    # peer-1 re-originates to 65099: the 65001 route loses its last source and
+    # is removed; the 65099 route aggregates both peers.
+    data = update(client, "c1", "peer-1", 65099, announced=["192.0.2.0/24"])
+    action = data["actions"][0]
+    assert action["action"] == "re-originated"
+    assert action["peer_previous_origin_asn"] == 65001
+    assert action["old_route_effect"] == "route_removed"
+    index = route_index(client)
+    assert ("192.0.2.0/24", 65001) not in index
+    route = index[("192.0.2.0/24", 65099)]
+    assert {s["peer"] for s in route["sources"]} == {"peer-1", "peer-2"}
+
+
+def test_legacy_announcement_is_its_own_source_alongside_peer(client):
+    update(client, "collector-a", "peer-1", 65001, announced=["192.0.2.0/24"])
+    legacy = announce(client, "192.0.2.0/24", 65001, collector="old-collector")
+    assert legacy["source_kind"] == "legacy"
+    assert legacy["source_id"].startswith("legacy:")
+
+    route = route_index(client)[("192.0.2.0/24", 65001)]
+    assert route["source_count"] == 2
+    kinds = {s["source_kind"] for s in route["sources"]}
+    assert kinds == {"peer", "legacy"}
+
+    # The packet-path withdrawal must not remove the legacy source.
+    update(client, "collector-a", "peer-1", 65001, withdrawn=["192.0.2.0/24"])
+    route = route_index(client)[("192.0.2.0/24", 65001)]
+    assert route["source_count"] == 1
+    assert route["sources"][0]["source_kind"] == "legacy"
+
+    # The legacy withdrawal then removes the last source.
+    r = client.post(
+        "/api/bgp/withdrawals",
+        json={"prefix": "192.0.2.0/24", "origin_asn": 65001},
+    )
+    assert r.json()["removed_count"] == 1
+    assert ("192.0.2.0/24", 65001) not in route_index(client)
+
+
+def test_legacy_withdrawal_does_not_touch_peer_sources(client):
+    update(client, "collector-a", "peer-1", 65001, announced=["192.0.2.0/24"])
+    r = client.post(
+        "/api/bgp/withdrawals",
+        json={"prefix": "192.0.2.0/24", "origin_asn": 65001},
+    )
+    assert r.json()["removed_count"] == 0
+    route = route_index(client)[("192.0.2.0/24", 65001)]
+    assert route["sources"][0]["source_kind"] == "peer"
+
+
+def test_packet_only_touches_its_own_prefixes(client):
+    update(client, "c1", "p1", 65001, announced=["192.0.2.0/24"])
+    update(client, "c1", "p1", 65002, announced=["198.51.100.0/24"])
+    untouched = route_index(client)[("198.51.100.0/24", 65002)]
+    first_seen = untouched["first_seen_at"]
+    source_seen = untouched["sources"][0]["last_seen_at"]
+
+    # A packet for a different prefix must not refresh/count the other route.
+    update(
+        client, "c1", "p1", 65010,
+        announced=["198.18.0.0/16"], withdrawn=["203.0.113.0/24"],
+    )
+    still = route_index(client)[("198.51.100.0/24", 65002)]
+    assert still["first_seen_at"] == first_seen
+    assert still["sources"][0]["last_seen_at"] == source_seen
+    assert still["announcement_count"] == 1
+
+
+def test_malformed_packet_rejected_whole_and_table_unchanged(client):
+    update(client, "c1", "p1", 65001, announced=["192.0.2.0/24"])
+    before = client.get("/api/routes").json()
+
+    bad_bodies = [
+        # IPv6 is out of scope.
+        {"collector": "c1", "peer": "p1", "origin_asn": 65001,
+         "announced_prefixes": ["2001:db8::/32"]},
+        # Host bits set.
+        {"collector": "c1", "peer": "p1", "origin_asn": 65001,
+         "withdrawn_prefixes": ["192.0.2.7/24"]},
+        # ASN out of 32-bit range.
+        {"collector": "c1", "peer": "p1", "origin_asn": 2**32,
+         "announced_prefixes": ["192.0.2.0/24"]},
+        # Missing collector.
+        {"peer": "p1", "origin_asn": 65001,
+         "announced_prefixes": ["192.0.2.0/24"]},
+        # Blank peer.
+        {"collector": "c1", "peer": "  ", "origin_asn": 65001,
+         "announced_prefixes": ["192.0.2.0/24"]},
+        # Empty packet: neither withdrawn nor announced.
+        {"collector": "c1", "peer": "p1", "origin_asn": 65001},
+        # One bad prefix among good ones: the whole packet is rejected.
+        {"collector": "c1", "peer": "p1", "origin_asn": 65001,
+         "announced_prefixes": ["192.0.2.0/24", "not-a-prefix"]},
+    ]
+    for body in bad_bodies:
+        r = client.post("/api/bgp/updates", json=body)
+        assert r.status_code == 422, body
+
+    # Nothing changed: same routes, same timestamps/counts.
+    assert client.get("/api/routes").json() == before
+
+
+def test_packet_routes_feed_trial_and_enable_recheck(client):
+    update(client, "collector-a", "peer-1", 65010, announced=["198.18.0.0/16"])
+    data = put_candidate(
+        client,
+        "cutover",
+        [{"prefix": "198.18.0.0/16", "max_length": 24, "origin_asn": 65077}],
+        version="v2",
+    )
+    # Packet-fed route is NotFound under the active table and would become
+    # Invalid under the candidate -> trial blocker, then enable blocker.
+    assert data["trial"]["routes_evaluated"] == 1
+    assert data["trial"]["new_invalid_count"] == 1
+    r = enable(client, "cutover", trial_id=data["trial"]["trial_id"])
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "ENABLE_BLOCKED"
+
+    # Withdraw via packet, then the same trial enables.
+    update(client, "collector-a", "peer-1", 65010, withdrawn=["198.18.0.0/16"])
+    r = enable(client, "cutover", trial_id=data["trial"]["trial_id"])
+    assert r.status_code == 200, r.text
+    assert r.json()["active_version"] == "v2"
+
+
+def test_packet_response_only_contains_touched_prefix_routes(client):
+    update(client, "c1", "p1", 65001, announced=["192.0.2.0/24"])
+    update(client, "c1", "p1", 65002, announced=["198.51.100.0/24"])
+    data = update(client, "c1", "p1", 65003, announced=["203.0.113.0/24"])
+    assert {r["prefix"] for r in data["routes"]} == {"203.0.113.0/24"}
+
+    # Withdrawal response likewise reports only the touched prefix.
+    data = update(client, "c1", "p1", 65002, withdrawn=["198.51.100.0/24"])
+    assert data["routes"] == []
+    assert data["prefixes_touched"] == ["198.51.100.0/24"]
+
+
+def test_health_reports_source_and_peer_counters(client):
+    update(client, "c1", "p1", 65001, announced=["192.0.2.0/24"])
+    update(client, "c1", "p2", 65001, announced=["192.0.2.0/24"])
+    announce(client, "198.18.0.0/16", 65010)
+    health = client.get("/healthz").json()
+    assert health["announced_routes"] == 2
+    assert health["announced_sources"] == 3
+    assert health["tracked_peers"] == 2
+
+
+def test_two_neighbors_only_one_reoriginates_demo_scenario(client):
+    """End-to-end version of the documented two-neighbor example."""
+    update(client, "collector-a", "peer-1", 65001, announced=["192.0.2.0/24"])
+    update(client, "collector-a", "peer-2", 65001, announced=["192.0.2.0/24"])
+
+    data = update(client, "collector-a", "peer-1", 65099,
+                  announced=["192.0.2.0/24"])
+    assert data["actions"][0]["action"] == "re-originated"
+
+    index = route_index(client)
+    # Old origin still announced (by peer-2), new origin appears (peer-1).
+    assert index[("192.0.2.0/24", 65001)]["sources"][0]["peer"] == "peer-2"
+    assert index[("192.0.2.0/24", 65099)]["sources"][0]["peer"] == "peer-1"
+
+
+def test_multi_prefix_packet_applies_everything_or_nothing(client):
+    # A valid multi-prefix packet lands all prefixes in one atomic step.
+    data = update(
+        client, "c1", "p1", 65001,
+        announced=["192.0.2.0/24", "192.0.2.128/25"],
+        withdrawn=["198.18.0.0/16"],
+    )
+    assert data["summary"]["announced"] == 2
+    index = route_index(client)
+    assert ("192.0.2.0/24", 65001) in index
+    assert ("192.0.2.128/25", 65001) in index
+    # Response snapshot covers exactly the three touched prefixes' routes.
+    assert {r["prefix"] for r in data["routes"]} == {
+        "192.0.2.0/24",
+        "192.0.2.128/25",
+    }
+
+    # A packet whose SECOND prefix is invalid must not apply its first prefix:
+    # the whole packet is rejected, the live table is untouched.
+    before = client.get("/api/routes").json()
+    r = client.post(
+        "/api/bgp/updates",
+        json={
+            "collector": "c1",
+            "peer": "p1",
+            "origin_asn": 65001,
+            "announced_prefixes": ["203.0.113.0/24", "203.0.113.9/24"],
+        },
+    )
+    assert r.status_code == 422
+    assert client.get("/api/routes").json() == before
+
+
+def test_concurrent_packets_never_observe_half_applied_state(client):
+    import threading
+
+    errors: list[Exception] = []
+
+    def worker(peer: str, asn: int) -> None:
+        try:
+            for i in range(25):
+                body = {
+                    "collector": "collector-a",
+                    "peer": peer,
+                    "origin_asn": asn + (i % 3),
+                    "announced_prefixes": [
+                        "192.0.2.0/24",
+                        "192.0.2.128/25",
+                        "203.0.113.0/24",
+                    ],
+                }
+                r = client.post("/api/bgp/updates", json=body)
+                assert r.status_code == 200, r.text
+                # Each peer keeps exactly one origin per prefix (no Add-Path):
+                # the serialized store must never expose two origins per peer.
+                for route in r.json()["routes"]:
+                    peer_sources = [
+                        s for s in route["sources"]
+                        if s["source_id"] == f"peer:collector-a/{peer}"
+                    ]
+                    assert len(peer_sources) <= 1
+        except Exception as exc:  # pragma: no cover - failure reporting only
+            errors.append(exc)
+
+    threads = [
+        threading.Thread(target=worker, args=("peer-1", 65001)),
+        threading.Thread(target=worker, args=("peer-2", 64512)),
+        threading.Thread(target=worker, args=("peer-3", 65500)),
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+
+    # Final invariant: one RIB entry per (peer, prefix), at most one source
+    # per peer on any route.
+    routes = client.get("/api/routes").json()["routes"]
+    for route in routes:
+        seen: set[str] = set()
+        for source in route["sources"]:
+            if source["source_kind"] == "peer":
+                assert source["source_id"] not in seen
+                seen.add(source["source_id"])

@@ -3,7 +3,14 @@
 换 RPKI 验证器前，边界网管用来确认：**新的候选授权整表不会让当前原本放行的 BGP 路由变成 Invalid**。
 
 - FastAPI 单实例服务，接收采集器转发的 **IPv4 BGP 通告 / 撤回**
-- 路由以 **`(prefix, origin_asn)`（前缀 + 起源 ASN）** 唯一区分
+- 新版采集器整包入口 `POST /api/bgp/updates`：接收**已解码的 IPv4 BGP UPDATE**
+  （采集器 + 邻居标识、撤回前缀、通告前缀、通告共用的起源 ASN，不支持 Add-Path）
+- 路由仍以 **`(prefix, origin_asn)`（前缀 + 起源 ASN）** 唯一区分，并列出
+  **当前所有来源**（采集器/邻居 peer 来源，以及旧单条接口的 legacy 来源）
+- 同一采集器的同一邻居，每个前缀只保留**最新起源**：改报起源即把该来源从旧路由
+  移到新路由；路由在**最后一个来源撤回或改报后才移除**
+- 整包要么全部生效要么整体拒收（422），且只更新本包涉及的前缀；查表、试算和
+  启用重核在同一把锁下只能看到整包生效前或生效后的一致状态
 - 预置当前生效授权表；授权记录为验证器已核验的 `prefix / max_length / origin_asn`（ROA 语义）
 - 标准 RPKI 起源判定：`Valid` / `Invalid` / `NotFound`
 - 支持候选整表试算、返回授权版号与“将新增为 Invalid”的路由
@@ -47,12 +54,13 @@ python3 -m venv .venv
 另开终端跑端到端 API 演示（建议对**全新启动**的实例运行）：
 
 ```bash
-bash scripts/demo_requests.sh
+bash scripts/demo_requests.sh   # 旧单条入口 + 候选/启用全流程
+bash scripts/demo_updates.sh    # 新版 UPDATE 整包入口（两个邻居改报起源等）
 # 或指定地址：bash scripts/demo_requests.sh http://other-host:8000
 ```
 
-演示的完整真实输出已保存在 `demo/demo_run.log`；自动化测试日志在
-`demo/pytest_run.log`。
+演示的完整真实输出已保存在 `demo/demo_run.log` 与
+`demo/demo_updates_run.log`；自动化测试日志在 `demo/pytest_run.log`。
 
 运行测试：
 
@@ -101,9 +109,10 @@ ASN 接受整数或 `"AS65001"` 形式（0–4294967295，含 ROA AS0）。
 | --- | --- | --- |
 | GET | `/healthz`（别名 `/health`） | 版本、在播路由数、当前表下 Invalid 数 |
 | GET | `/api/active/authorizations` | 当前生效授权整表（含版本/指纹） |
-| GET | `/api/routes?state=valid\|invalid\|not_found` | 在播路由及按现表的判定 |
-| POST | `/api/bgp/announcements` | 接收 IPv4 BGP 通告，同步返回按当时生效表的判定 |
-| POST | `/api/bgp/withdrawals` | 撤回 `(prefix, origin_asn)`；省略 `origin_asn` 则撤回该前缀所有起源 |
+| GET | `/api/routes?state=valid\|invalid\|not_found` | 在播路由及按现表的判定，每条路由附 `sources[]` 当前来源 |
+| POST | `/api/bgp/updates` | **新版采集器整包入口**：接收一个已解码 IPv4 BGP UPDATE，原子生效 |
+| POST | `/api/bgp/announcements` | 旧单条通告入口（保留），每次调用单独算一个 `legacy` 来源 |
+| POST | `/api/bgp/withdrawals` | 旧单条撤回入口（保留），只撤 `legacy` 来源；省略 `origin_asn` 则撤回该前缀所有 legacy 起源 |
 | POST | `/api/candidates` | 提交候选整表（可带 `candidate_id`），立即试算，返回 `201` + trial |
 | PUT | `/api/candidates/{candidate_id}` | 提交/整体替换同一候选，自动重新试算；旧 trial 令牌随即失效 |
 | GET | `/api/candidates` / `.../{id}` | 候选列表 / 详情（含最新试算） |
@@ -146,7 +155,70 @@ curl -sS -X POST $B/api/bgp/withdrawals \
   -d '{"prefix":"198.18.0.0/16","origin_asn":65010}' | jq
 ```
 
-### 5.2 提交候选整表并试算
+### 5.2 新版采集器：BGP UPDATE 整包入口（含两个邻居改报示例）
+
+`POST /api/bgp/updates` 接收**一个已解码的 IPv4 BGP UPDATE 报文**。请求字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `collector` | 采集器标识，**必填**、非空 |
+| `peer` | 邻居（BGP peer）标识，**必填**、非空 |
+| `origin_asn` | 本包通告前缀**共用的起源 ASN**（整数或 `"AS65001"`） |
+| `withdrawn_prefixes` | 撤回前缀列表（严格规范 IPv4 前缀，可空） |
+| `announced_prefixes` | 通告前缀列表（严格规范 IPv4 前缀，可空） |
+
+语义保证：
+
+1. **不支持 Add-Path**：同一 `(collector, peer)` 对每个前缀只保留一个最新起源。
+   再次通告不同 ASN 即“改报”，该来源从旧 `(前缀, 旧ASN)` 路由移到
+   `(前缀, 新ASN)` 路由；响应动作为 `re-originated`。
+2. **同包又撤回又通告同一前缀，按通告处理**（通告优先，撤回动作不产生）。
+3. **路由按 `(prefix, origin_asn)` 去重并聚合来源**：`GET /api/routes` 的每条
+   路由带 `source_count` 与 `sources[]`，值班员可直接查出还有哪些邻居在通告。
+   只有**最后一个来源撤回或改报后**，该路由才从在线表移除。
+4. **整包原子性**：任一字段校验失败（IPv6、主机位、ASN 越界、缺采集器/邻居、
+   空包、列表内含坏前缀）整包拒收为 `422`，在线表完全不变；成功包在一把锁内
+   一次生效，且**只更新本包涉及的前缀**，不扫描/刷新无关路由。
+5. 查表、候选试算、启用重核都在同一把串行锁下读状态，因此**只能看到整包生效前
+   或生效后的路由**，不存在读到“半个包”的窗口。
+6. 旧单条入口保留：每次 `POST /api/bgp/announcements` 是独立的 `legacy` 来源；
+   整包入口的撤回只摘 peer 来源，旧撤回接口只摘 legacy 来源，两条路径互不串扰。
+
+**两个邻居中只有一个改报起源**的可直接复制示例（`B=http://127.0.0.1:8000`）：
+
+```bash
+# 两个邻居都通告 192.0.2.0/24，起源 AS65001 -> 聚合成一条路由、两个来源
+for P in 198.51.100.1 198.51.100.2; do
+  curl -sS -X POST $B/api/bgp/updates -H 'Content-Type: application/json' -d "{
+    \"collector\": \"collector-a\",
+    \"peer\": \"$P\",
+    \"origin_asn\": 65001,
+    \"announced_prefixes\": [\"192.0.2.0/24\"]
+  }" | jq -c '.summary'
+done
+
+# 只有邻居 .1 改报起源为 AS65099；邻居 .2 仍通告 AS65001
+curl -sS -X POST $B/api/bgp/updates -H 'Content-Type: application/json' -d '{
+  "collector": "collector-a",
+  "peer": "198.51.100.1",
+  "origin_asn": 65099,
+  "announced_prefixes": ["192.0.2.0/24"]
+}' | jq -c '.actions[0]'
+# => {"action":"re-originated","prefix":"192.0.2.0/24",
+#     "peer_previous_origin_asn":65001,"origin_asn":65099,
+#     "old_route_effect":"source_removed","effect":"route_added", ...}
+
+# 值班员查表：65001 路由仍在（来源剩 .2），65099 路由出现（来源 .1）
+curl -sS "$B/api/routes" | jq -r '.routes[] |
+  "\(.prefix) AS\(.origin_asn) sources=\(.source_count) peers=\(.sources|map(.peer)|join(","))"'
+# => 192.0.2.0/24 AS65001 sources=1 peers=198.51.100.2
+#    192.0.2.0/24 AS65099 sources=1 peers=198.51.100.1
+```
+
+同包撤+通告、整包拒收等完整可执行剧本见 `scripts/demo_updates.sh`
+（真实输出保存在 `demo/demo_updates_run.log`）。
+
+### 5.3 提交候选整表并试算
 
 ```bash
 curl -sS -X PUT $B/api/candidates/cutover \
@@ -163,7 +235,7 @@ curl -sS -X PUT $B/api/candidates/cutover \
                      routes_evaluated, new_invalid_count, new_invalid}'
 ```
 
-### 5.3 启用：新通告阻断的典型情形
+### 5.4 启用：新通告阻断的典型情形
 
 ```bash
 TID=$(curl -sS $B/api/candidates/cutover | jq -r '.latest_trial_id')
@@ -184,7 +256,7 @@ curl -sS -X POST $B/api/candidates/cutover/enable \
   -H 'Content-Type: application/json' -d "{\"trial_id\":\"$TID\"}" | jq
 ```
 
-### 5.4 授权版变化必须重做试算
+### 5.5 授权版变化必须重做试算
 
 ```bash
 # PUT 同一 candidate_id 替换整表后，旧 trial_id 启用：
@@ -203,7 +275,12 @@ curl -sS -X POST $B/api/candidates/cutover/trial | jq -r '.trial_id'
 ## 6. 设计与并发
 
 - `app/rpki.py`：纯函数判定 + 指纹 + 新增 Invalid 差分，无框架依赖
-- `app/store.py`：单例内存状态，`threading.RLock` 串行化所有状态变迁
+- `app/store.py`：单例内存状态，`threading.RLock` 串行化所有状态变迁；
+  路由按 `(prefix, origin_asn)` 聚合 `peer`/`legacy` 两类来源，另有
+  `peer_ribs` 记录每个 `(collector, peer)` 每前缀的唯一最新起源
+- UPDATE 整包在锁内完成“撤回摘源 → 通告/改报挂源”的全部变更，只触及本包
+  前缀；锁未释放前任何查表/试算/启用重核都进不来，因此读到的只能是整包
+  生效前或生效后的状态，整包校验失败则在进锁前被 Pydantic 拒收（422）
 - `app/main.py`：薄 FastAPI 路由；同步路由在线程池中运行，锁保证一致性
 - 切表是锁内的引用替换：通告要么发生在切表前（进重核集合、按旧表判定），
   要么发生在切表后（按新表判定），不存在“判定表”和“生效表”错位的窗口
@@ -213,14 +290,16 @@ curl -sS -X POST $B/api/candidates/cutover/trial | jq -r '.trial_id'
 
 ```
 app/
-  main.py            # FastAPI 路由与错误处理
-  models.py          # Pydantic 入参/校验（IPv4 前缀、ASN、maxLength）
+  main.py            # FastAPI 路由与错误处理（含 /api/bgp/updates）
+  models.py          # Pydantic 入参/校验（IPv4 前缀、ASN、maxLength、UPDATE 整包）
   rpki.py            # ROA 覆盖/Valid/Invalid/NotFound 与差分
-  store.py           # 线程安全单例：生效表、在播路由、候选、trial、启用
+  store.py           # 线程安全单例：来源化在播路由、peer RIB、生效表、候选、trial、启用
 data/active_table.json   # 预置生效表（可挂载替换）
-scripts/demo_requests.sh # 端到端 API 演示剧本
-tests/test_service.py    # 18 个 API/规则测试
-demo/demo_run.log        # 演示真实输出
+scripts/demo_requests.sh # 旧单条入口 + 候选/启用端到端演示剧本
+scripts/demo_updates.sh  # UPDATE 整包入口演示（含两个邻居仅一个改报起源）
+tests/test_service.py    # 35 个 API/规则/并发测试
+demo/demo_run.log        # 旧剧本真实输出
+demo/demo_updates_run.log# UPDATE 剧本真实输出
 demo/pytest_run.log      # 测试真实输出
 Dockerfile
 docker-compose.yml
